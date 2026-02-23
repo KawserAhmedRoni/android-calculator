@@ -1,98 +1,162 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { CalcButton } from "@/components/calculator/calc-button";
+import { CalcDisplay } from "@/components/calculator/calc-display";
+import { historyStore } from "@/components/calculator/history-store";
+import { ThemedText } from "@/components/themed-text";
+import { ThemedView } from "@/components/themed-view";
+import React, { useState } from "react";
+import { SafeAreaView, StatusBar, StyleSheet, View } from "react-native";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function CalculatorScreen() {
+	const [displayValue, setDisplayValue] = useState("0");
+	const [operator, setOperator] = useState<string | null>(null);
+	const [firstValue, setFirstValue] = useState<string | null>(null);
+	const [waitingForOperand, setWaitingForOperand] = useState(false);
+	const [history, setHistory] = useState("");
 
-export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+	const handleTap = (label: string) => {
+		if (/[0-9]/.test(label)) {
+			if (waitingForOperand) {
+				setDisplayValue(label);
+				setWaitingForOperand(false);
+			} else {
+				setDisplayValue(
+					displayValue === "0" ? label : displayValue + label,
+				);
+			}
+		} else if (label === ".") {
+			if (waitingForOperand) {
+				setDisplayValue("0.");
+				setWaitingForOperand(false);
+			} else if (!displayValue.includes(".")) {
+				setDisplayValue(displayValue + ".");
+			}
+		} else if (label === "AC") {
+			setDisplayValue("0");
+			setOperator(null);
+			setFirstValue(null);
+			setWaitingForOperand(false);
+			setHistory("");
+		} else if (label === "±") {
+			setDisplayValue((parseFloat(displayValue) * -1).toString());
+		} else if (label === "%") {
+			const value = parseFloat(displayValue);
+			setDisplayValue((value / 100).toString());
+		} else if (label === "=") {
+			if (operator && firstValue !== null) {
+				const result = performCalculation();
+				setHistory(`${firstValue} ${operator} ${displayValue} =`);
+				setDisplayValue(result.toString());
+				historyStore.addEntry(
+					`${firstValue} ${operator} ${displayValue}`,
+					result.toString(),
+				);
+				setFirstValue(null);
+				setOperator(null);
+				setWaitingForOperand(true);
+			}
+		} else {
+			// It's an operator (+, -, ×, ÷)
+			if (operator && !waitingForOperand) {
+				const result = performCalculation();
+				setDisplayValue(result.toString());
+				setFirstValue(result.toString());
+			} else {
+				setFirstValue(displayValue);
+			}
+			setOperator(label);
+			setWaitingForOperand(true);
+			setHistory(`${displayValue} ${label}`);
+		}
+	};
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
-  );
+	const performCalculation = () => {
+		const prev = parseFloat(firstValue || "0");
+		const current = parseFloat(displayValue);
+		switch (operator) {
+			case "+":
+				return prev + current;
+			case "-":
+				return prev - current;
+			case "×":
+				return prev * current;
+			case "÷":
+				return prev / current;
+			default:
+				return current;
+		}
+	};
+
+	return (
+		<ThemedView style={styles.container}>
+			<StatusBar barStyle="light-content" />
+			<SafeAreaView style={styles.safeArea}>
+				<ThemedText style={styles.copyrightText}>
+					© 2026 Calculator kawser ahmed Roni.
+				</ThemedText>
+				<CalcDisplay value={displayValue} history={history} />
+
+				<View style={styles.buttonContainer}>
+					<View style={styles.row}>
+						<CalcButton label="AC" type="action" onPress={handleTap} />
+						<CalcButton label="±" type="action" onPress={handleTap} />
+						<CalcButton label="%" type="action" onPress={handleTap} />
+						<CalcButton label="÷" type="operator" onPress={handleTap} />
+					</View>
+
+					<View style={styles.row}>
+						<CalcButton label="7" onPress={handleTap} />
+						<CalcButton label="8" onPress={handleTap} />
+						<CalcButton label="9" onPress={handleTap} />
+						<CalcButton label="×" type="operator" onPress={handleTap} />
+					</View>
+
+					<View style={styles.row}>
+						<CalcButton label="4" onPress={handleTap} />
+						<CalcButton label="5" onPress={handleTap} />
+						<CalcButton label="6" onPress={handleTap} />
+						<CalcButton label="-" type="operator" onPress={handleTap} />
+					</View>
+
+					<View style={styles.row}>
+						<CalcButton label="1" onPress={handleTap} />
+						<CalcButton label="2" onPress={handleTap} />
+						<CalcButton label="3" onPress={handleTap} />
+						<CalcButton label="+" type="operator" onPress={handleTap} />
+					</View>
+
+					<View style={styles.row}>
+						<CalcButton label="0" doubleWidth onPress={handleTap} />
+						<CalcButton label="." onPress={handleTap} />
+						<CalcButton label="=" type="operator" onPress={handleTap} />
+					</View>
+				</View>
+			</SafeAreaView>
+		</ThemedView>
+	);
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+	container: {
+		flex: 1,
+		backgroundColor: "#000",
+	},
+	safeArea: {
+		flex: 1,
+		justifyContent: "flex-end",
+	},
+	buttonContainer: {
+		paddingBottom: 40,
+	},
+	row: {
+		flexDirection: "row",
+		justifyContent: "space-evenly",
+		marginBottom: 10,
+	},
+	copyrightText: {
+		fontSize: 12,
+		color: "#555",
+		textAlign: "center",
+		marginTop: 10,
+		textTransform: "uppercase",
+	},
 });
