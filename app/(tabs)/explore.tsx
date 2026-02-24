@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
 		fontSize: 12,
 		color: "#555",
 		textAlign: "center",
-		marginBottom: 10,
+		marginVertical: 10,
 	},
 	emptyText: {
 		textAlign: "center",

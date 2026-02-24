@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
 		justifyContent: "flex-end",
 	},
 	buttonContainer: {
-		paddingBottom: 40,
+		paddingBottom: 60,
 	},
 	row: {
 		flexDirection: "row",
